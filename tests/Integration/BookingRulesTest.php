@@ -31,7 +31,7 @@ final class BookingRulesTest extends DatabaseTestCase
     {
         $this->book(self::AHAD, '302', self::TOMORROW, '13:00', '15:00');
         $id = $this->book(self::MINJI, '302', self::TOMORROW, '15:00', '16:00');
-        $this->assertSame('reserved', $this->status($id));
+        $this->assertSame('reserved', $this->bookingStatus($id));
     }
 
     public function testStudentCannotBeInTwoRoomsAtOnce(): void
@@ -68,9 +68,9 @@ final class BookingRulesTest extends DatabaseTestCase
         $id = $this->book(self::AHAD, '302', self::TOMORROW, '13:00', '15:00');
         cancel_booking($this->pdo, $uid, $id);
 
-        $this->assertSame('cancelled', $this->status($id));
+        $this->assertSame('cancelled', $this->bookingStatus($id));
         $other = $this->book(self::MINJI, '302', self::TOMORROW, '13:00', '15:00');
-        $this->assertSame('reserved', $this->status($other));
+        $this->assertSame('reserved', $this->bookingStatus($other));
     }
 
     public function testCannotCancelSomeoneElsesBooking(): void
@@ -89,7 +89,7 @@ final class BookingRulesTest extends DatabaseTestCase
 
         Clock::freeze('2026-12-08 10:55');
         checkin_booking($this->pdo, $uid, $id);
-        $this->assertSame('checked_in', $this->status($id));
+        $this->assertSame('checked_in', $this->bookingStatus($id));
     }
 
     public function testUnclaimedBookingBecomesNoShowAfterGracePeriod(): void
@@ -98,11 +98,11 @@ final class BookingRulesTest extends DatabaseTestCase
 
         Clock::freeze('2026-12-08 11:14');
         sync_booking_states($this->pdo);
-        $this->assertSame('reserved', $this->status($id));
+        $this->assertSame('reserved', $this->bookingStatus($id));
 
         Clock::freeze('2026-12-08 11:16');
         sync_booking_states($this->pdo);
-        $this->assertSame('no_show', $this->status($id));
+        $this->assertSame('no_show', $this->bookingStatus($id));
     }
 
     public function testCheckedInSessionCompletesAtEndTime(): void
@@ -110,7 +110,7 @@ final class BookingRulesTest extends DatabaseTestCase
         $id = $this->insertBooking(self::AHAD, '302', self::TODAY, '09:30', '10:30', 'checked_in');
         Clock::freeze('2026-12-08 10:30');
         sync_booking_states($this->pdo);
-        $this->assertSame('completed', $this->status($id));
+        $this->assertSame('completed', $this->bookingStatus($id));
     }
 
     public function testEarlyCheckOutReleasesTheRestOfTheBooking(): void
@@ -124,7 +124,7 @@ final class BookingRulesTest extends DatabaseTestCase
         $this->assertSame('10:30:00', $row['end_time']);
 
         $next = $this->book(self::MINJI, '302', self::TODAY, '10:30', '11:30');
-        $this->assertSame('reserved', $this->status($next));
+        $this->assertSame('reserved', $this->bookingStatus($next));
     }
 
     public function testExtendIsBlockedByTheNextBooking(): void

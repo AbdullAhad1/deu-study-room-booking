@@ -87,7 +87,7 @@ abstract class DatabaseTestCase extends TestCase
         return (int) $this->pdo->lastInsertId();
     }
 
-    protected function status(int $bookingId): string
+    protected function bookingStatus(int $bookingId): string
     {
         $stmt = $this->pdo->prepare('SELECT status FROM bookings WHERE id = ?');
         $stmt->execute([$bookingId]);
