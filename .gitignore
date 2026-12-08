@@ -3,3 +3,5 @@ config/config.local.php
 vendor/
 composer.lock
 .phpunit.result.cache
+ca
+cj
