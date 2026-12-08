@@ -60,6 +60,17 @@ Booking states move forward automatically on each request (`reserved → no_show
 
 **Demo logins:** student `20241234` / `deu1234!` (all seeded students use the same password) · admin `admin` / `admin1234!`
 
+### Free web hosting (InfinityFree and similar)
+
+Shared hosts don't allow `CREATE DATABASE`, so use `database/schema-hosting.sql` instead:
+
+1. In the hosting control panel, open **MySQL Databases** and create a database. Note its name (e.g. `if0_12345678_studyroom`), host (e.g. `sql123.infinityfree.com`), username and password.
+2. Open phpMyAdmin from the panel, **click your database on the left**, then **Import** → `database/schema-hosting.sql`.
+3. Upload the project files into `htdocs/` with the File Manager or FTP.
+4. Create `config/config.local.php` with your database details (copy `config.local.example.php`) and set `APP_ENV` to `production`.
+
+`seed_demo.php` needs a command line, which free hosts don't have, so a hosted copy starts with no bookings. Book a few rooms to see the dashboard fill up.
+
 ### Without XAMPP
 
 ```bash
