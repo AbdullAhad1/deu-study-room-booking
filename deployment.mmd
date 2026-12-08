@@ -1,0 +1,14 @@
+flowchart LR
+  subgraph clients ["Client devices"]
+    pc["Laptop / lab PC<br/>Chrome, Safari, Edge"]
+    phone["Phone browser"]
+  end
+  subgraph server ["Department web server"]
+    apache["Apache 2.4 + PHP 8.x"]
+    mysql[("MySQL 8<br/>deu_room_booking")]
+    apache -- "PDO over localhost:3306" --> mysql
+  end
+  pc -- HTTPS --> apache
+  phone -- HTTPS --> apache
+  pc -. "font CSS" .-> cdn["jsDelivr CDN"]
+  gh["GitHub + Actions CI"] -. "tested release" .-> apache

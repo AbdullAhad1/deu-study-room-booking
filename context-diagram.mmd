@@ -1,0 +1,14 @@
+flowchart LR
+  student(["Student"])
+  staff(["Study room office staff"])
+  subgraph boundary ["System boundary"]
+    direction TB
+    sys["DEU Study Room Booking System<br/>(PHP web application)"]
+    db[("MySQL database")]
+    sys <--> db
+  end
+  student -- "search, book, check in / out,<br/>read notices" --> sys
+  staff -- "monitor, cancel bookings,<br/>manage rooms, notices, students" --> sys
+  sys -. "interface font" .-> cdn["jsDelivr CDN"]
+  sys -. "mailto: support links" .-> help["Help desk e-mail"]
+  portal["Student portal (SSO)"] -. "planned integration" .-> sys
