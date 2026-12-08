@@ -1,6 +1,8 @@
 # DEU Study Room Booking
 
 A study room reservation system for the Dong-eui University Information Building.
+Repository: https://github.com/AbdullAhad1/deu-study-room-booking
+
 Built with plain **PHP 8.1+**, **MySQL / MariaDB**, HTML and CSS. No frameworks, no build step.
 
 ## Features
