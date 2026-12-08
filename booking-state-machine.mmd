@@ -1,0 +1,11 @@
+stateDiagram-v2
+  direction LR
+  [*] --> reserved: student books
+  reserved --> checked_in: check in (10 min before to 15 min after start)
+  reserved --> cancelled: student cancels before start / staff cancels
+  reserved --> no_show: no check-in 15 min after start
+  checked_in --> completed: end time reached / early check-out
+  checked_in --> cancelled: staff cancels
+  completed --> [*]
+  cancelled --> [*]
+  no_show --> [*]

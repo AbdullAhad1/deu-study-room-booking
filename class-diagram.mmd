@@ -1,0 +1,84 @@
+classDiagram
+  direction LR
+  class User {
+    +int id
+    +string studentId
+    +string name
+    +string email
+    +Role role
+    +int defaultFloor
+    +bool darkMode
+    +DateTime noshowResetAt
+    +isAdmin() bool
+  }
+  class Room {
+    +int id
+    +string code
+    +int floor
+    +string wing
+    +int capacity
+    +int mapSlot
+    +bool hasProjector
+    +bool hasMonitor
+    +bool isActive
+  }
+  class Booking {
+    +int id
+    +Date bookingDate
+    +Time startTime
+    +Time endTime
+    +string purpose
+    +int headcount
+    +BookingStatus status
+  }
+  class BookingStatus {
+    <<enumeration>>
+    reserved
+    checked_in
+    completed
+    cancelled
+    no_show
+  }
+  class Notice {
+    +int id
+    +Category category
+    +string title
+    +string body
+    +bool isPinned
+  }
+  class AdminLogEntry {
+    +int id
+    +string action
+    +string detail
+    +DateTime createdAt
+  }
+  class BookingService {
+    <<module booking.php>>
+    +createBooking()
+    +cancelBooking()
+    +checkIn()
+    +checkOut()
+    +extend()
+    +reschedule()
+    +syncStates()
+    +roomsLiveStatus()
+  }
+  class AdminService {
+    <<module admin.php>>
+    +cancelAsStaff()
+    +overview()
+    +validateRoom()
+    +log()
+  }
+  class Clock {
+    +now()$ DateTime
+    +freeze(at)$
+  }
+  User "1" --> "0..*" Booking : makes
+  Room "1" --> "0..*" Booking : is booked in
+  Booking --> BookingStatus
+  User "1" --> "0..*" AdminLogEntry : records
+  BookingService ..> Booking : creates and updates
+  BookingService ..> Clock : reads time
+  AdminService ..> BookingService : reuses rules
+  AdminService ..> AdminLogEntry : writes
