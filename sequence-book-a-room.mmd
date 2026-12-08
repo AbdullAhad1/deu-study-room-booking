@@ -1,0 +1,27 @@
+sequenceDiagram
+  autonumber
+  actor S as Student
+  participant B as Browser
+  participant C as booking_action.php<br/>(controller)
+  participant D as booking.php<br/>(domain rules)
+  participant DB as MySQL (InnoDB)
+  S->>B: Choose room, date, time and purpose, agree to rules
+  B->>C: POST action=create (+ CSRF token)
+  C->>C: require_login(), verify_csrf()
+  C->>D: create_booking(user, input)
+  D->>D: Validate purpose, time window, participant IDs
+  D->>DB: BEGIN
+  D->>DB: SELECT room ... FOR UPDATE
+  D->>DB: SELECT user ... FOR UPDATE
+  D->>DB: No-shows in last 30 days? Minutes booked that day?
+  D->>DB: Overlapping room or personal bookings?
+  alt A rule is violated
+    D->>DB: ROLLBACK
+    D-->>C: throw BookingError("reason")
+    C-->>B: 302 back to form, error message, input kept
+  else All rules pass
+    D->>DB: INSERT booking (status = reserved)
+    D->>DB: COMMIT
+    C-->>B: 302 to My Bookings with confirmation
+  end
+  B-->>S: Result shown (with check-in reminder)

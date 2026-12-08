@@ -1,0 +1,30 @@
+flowchart TB
+  browser(["Browser"])
+  subgraph C ["Page controllers"]
+    direction LR
+    c1["index, book, bookings,<br/>notices, settings, admin"]
+    c2["booking_action, admin_action,<br/>login, logout"]
+  end
+  subgraph P ["Presentation"]
+    direction LR
+    p1["views/*.php"]
+    p2["includes/ui.php"]
+  end
+  subgraph D ["Domain"]
+    direction LR
+    d1["booking.php<br/>rules + state machine"]
+    d2["admin.php<br/>staff commands"]
+    d3["auth.php<br/>sessions + roles"]
+  end
+  subgraph I ["Infrastructure"]
+    direction LR
+    i1["db.php (PDO)"]
+    i2["helpers.php<br/>CSRF, Clock"]
+    i3["config.php"]
+  end
+  db[("MySQL")]
+  browser --> C
+  C --> P
+  C --> D
+  D --> I
+  I --> db

@@ -1,0 +1,41 @@
+erDiagram
+  USERS ||--o{ BOOKINGS : makes
+  ROOMS ||--o{ BOOKINGS : "is booked in"
+  USERS ||--o{ ADMIN_LOG : records
+  USERS {
+    int id PK
+    varchar student_id UK
+    varchar email UK
+    enum role
+    datetime noshow_reset_at
+  }
+  ROOMS {
+    smallint id PK
+    varchar code UK
+    tinyint floor
+    tinyint capacity
+    tinyint map_slot
+    tinyint is_active
+  }
+  BOOKINGS {
+    int id PK
+    smallint room_id FK
+    int user_id FK
+    date booking_date
+    time start_time
+    time end_time
+    enum status
+    int cancelled_by
+  }
+  NOTICES {
+    int id PK
+    enum category
+    varchar title
+    tinyint is_pinned
+  }
+  ADMIN_LOG {
+    int id PK
+    int admin_id FK
+    varchar action
+    varchar detail
+  }
