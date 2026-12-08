@@ -1,0 +1,4 @@
+# Block direct web access to internal folders (Apache / XAMPP)
+RedirectMatch 404 ^/?(.*/)?(config|includes|views|database)(/|$)
+RedirectMatch 404 /\.(git|env)
+Options -Indexes
