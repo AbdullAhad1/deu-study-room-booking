@@ -1,0 +1,60 @@
+PHPUnit 9.6.17 by Sebastian Bergmann and contributors.
+
+Booking Window
+ ✔ Accepts a valid future window
+ ✔ Rejects invalid windows with data set "end before start"
+ ✔ Rejects invalid windows with data set "longer than 3 hours"
+ ✔ Rejects invalid windows with data set "before opening"
+ ✔ Rejects invalid windows with data set "off the 30-min grid"
+ ✔ Rejects invalid windows with data set "date in the past"
+ ✔ Rejects invalid windows with data set "beyond 14 days"
+ ✔ Rejects invalid windows with data set "start already passed"
+ ✔ Rejects invalid windows with data set "invalid date"
+ ✔ Slot that started moments ago is still bookable
+ ✔ Booking state follows the check in window
+
+Helpers
+ ✔ Minutes and clock time round trip
+ ✔ Time slots cover opening hours in thirty minute steps
+ ✔ Formats durations with data set #0
+ ✔ Formats durations with data set #1
+ ✔ Formats durations with data set #2
+ ✔ Formats durations with data set #3
+ ✔ Validates calendar dates
+ ✔ Day label is relative to the frozen clock
+ ✔ Participants are deduplicated and exclude the booker
+ ✔ Rejects malformed participant ids
+ ✔ Html escaping
+ ✔ Safe back only allows own pages
+
+Admin
+ ✔ Only admin accounts are admins
+ ✔ Staff cancellation is recorded and logged
+ ✔ Cannot cancel finished bookings
+ ✔ Suspension can be lifted without deleting history
+ ✔ Room input validation
+ ✔ Every floor plan slot is in use
+ ✔ Overview counts todays activity
+
+Booking Rules
+ ✔ Creates a booking
+ ✔ Rejects overlapping booking in the same room
+ ✔ Allows back to back bookings
+ ✔ Student cannot be in two rooms at once
+ ✔ Group cannot exceed room capacity
+ ✔ Daily limit is five hours
+ ✔ Requires agreement to rules
+ ✔ Cancelling releases the slot
+ ✔ Cannot cancel someone elses booking
+ ✔ Check in only inside the window
+ ✔ Unclaimed booking becomes no show after grace period
+ ✔ Checked in session completes at end time
+ ✔ Early check out releases the rest of the booking
+ ✔ Extend is blocked by the next booking
+ ✔ Three no shows suspend booking
+ ✔ Two no shows only warn
+ ✔ Live status reports rooms in use
+
+Time: 00:01.791, Memory: 6.00 MB
+
+OK (47 tests, 92 assertions)
