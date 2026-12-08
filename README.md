@@ -1,137 +1,289 @@
-# DEU Study Room Booking
+# Architecture and UML models
 
-A study room reservation system for the Dong-eui University Information Building.
-Repository: https://github.com/AbdullAhad1/deu-study-room-booking
+Lead Architect: Nayem Jabed Omor
 
-Built with plain **PHP 8.1+**, **MySQL / MariaDB**, HTML and CSS. No frameworks, no build step.
+These are the system models for the DEU Study Room Booking System. Each diagram is kept as a Mermaid source file (`uml/*.mmd`) and as a picture (`uml/*.png`). GitHub draws the Mermaid diagrams below automatically.
 
-## Features
+## Context diagram
 
-| Page | What it does |
-|---|---|
-| **Dashboard** | Live counts (empty, booked later, in use, people inside), clickable building elevation and floor plan coloured by room status, quick-booking panel with today's timeline |
-| **Book Room** | Filter by date, time window, group size and floor. Each room card shows equipment and a day timeline with your search window overlaid. Unavailable rooms explain why |
-| **My Bookings** | Upcoming / Past / Cancelled tabs. Check in, check out early, extend by 30 min, edit time, cancel, book again |
-| **Notice & Rules** | Searchable, filterable notices with pinned items |
-| **Settings** | Contact details, password change, notification preferences, dark mode, default floor, monthly usage |
-| **Admin** (staff only) | Overview (today's bookings, utilisation, no-show rate, hourly occupancy, busiest rooms, live room grid), booking search with staff cancellation, room editing / closing / adding, notice publishing with pin and delete, student list with no-show warnings and suspension lifting, admin role management, and a full activity log |
+What is inside the system boundary and who uses it.
 
-### Admin panel
-
-Sign in as `admin` / `admin1234!` and open **Admin** in the sidebar. Students who open `admin.php` are sent back to the dashboard.
-
-- **Cancel a booking.** Works on any reserved or checked-in booking. The optional reason is saved to the log, and the student sees "Cancelled by the study room office".
-- **Close a room.** The room is hidden from students and its upcoming reservations are cancelled. Sessions already checked in continue.
-- **Lower a room's capacity.** This is refused if an upcoming booking has more people than the new limit.
-- **Clear no-shows.** Forgives a student's recent no-shows and lifts any suspension. Their booking history is kept.
-- **Change roles.** You can give a student admin access or remove it. You cannot change your own role.
-- **Activity log.** Every admin action is written to `admin_log` and shown on the Activity log tab.
-
-Already running v1.0? Run `database/migrations/001_admin_panel.sql` instead of re-importing.
-
-### Booking rules (enforced on the server)
-
-All values live in `config/config.php`.
-
-- Open 08:00–22:00, 30-minute steps
-- Max 3 h per booking, 5 h per student per day
-- Book up to 14 days ahead
-- Check-in opens 10 min before start; unclaimed bookings become **no-shows** 15 min after start
-- 3 no-shows in 30 days → booking suspended for 14 days
-- No double-booking of a room, and a student cannot be in two rooms at once
-- Group size (you + participant IDs) cannot exceed room capacity
-
-Booking states move forward automatically on each request (`reserved → no_show`, `checked_in → completed`), so no cron job is needed.
-
-## Setup (XAMPP)
-
-1. Copy the `deu-room-booking` folder into `C:\xampp\htdocs\`.
-2. Start **Apache** and **MySQL** in the XAMPP control panel.
-3. Open phpMyAdmin → **Import** → choose `database/schema.sql` → **Go**.
-   This creates the `deu_room_booking` database with rooms, notices and demo students.
-4. (Optional, recommended) Generate demo bookings around the current time:
-   ```
-   C:\xampp\php\php.exe C:\xampp\htdocs\deu-room-booking\database\seed_demo.php
-   ```
-   Run it during opening hours to see rooms "in use" on the dashboard.
-5. If your MySQL user or password isn't `root` with an empty password, copy
-   `config/config.local.example.php` to `config/config.local.php` and edit it.
-6. Visit <http://localhost/deu-room-booking/> and sign in.
-
-**Demo logins:** student `20241234` / `deu1234!` (all seeded students use the same password) · admin `admin` / `admin1234!`
-
-### Without XAMPP
-
-```bash
-mysql -u root -p < database/schema.sql
-php database/seed_demo.php
-php -S localhost:8000
+```mermaid
+flowchart LR
+  student(["Student"])
+  staff(["Study room office staff"])
+  subgraph boundary ["System boundary"]
+    direction TB
+    sys["DEU Study Room Booking System<br/>(PHP web application)"]
+    db[("MySQL database")]
+    sys <--> db
+  end
+  student -- "search, book, check in / out,<br/>read notices" --> sys
+  staff -- "monitor, cancel bookings,<br/>manage rooms, notices, students" --> sys
+  sys -. "interface font" .-> cdn["jsDelivr CDN"]
+  sys -. "mailto: support links" .-> help["Help desk e-mail"]
+  portal["Student portal (SSO)"] -. "planned integration" .-> sys
 ```
 
-## Running the tests
+Picture: [`uml/context-diagram.png`](uml/context-diagram.png) · Source: [`uml/context-diagram.mmd`](uml/context-diagram.mmd)
 
-The suite has 47 PHPUnit tests: unit tests for helpers and booking-window rules, and integration tests that run the real booking and admin logic against MySQL. The integration tests use a separate database, `deu_room_booking_test`, which they create and rebuild themselves. Your real data is never touched.
+## Sequence diagram: Book a room
 
-```bash
-composer install
-vendor/bin/phpunit --testdox
+The primary use case, including the database locks that prevent double booking.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor S as Student
+  participant B as Browser
+  participant C as booking_action.php<br/>(controller)
+  participant D as booking.php<br/>(domain rules)
+  participant DB as MySQL (InnoDB)
+  S->>B: Choose room, date, time and purpose, agree to rules
+  B->>C: POST action=create (+ CSRF token)
+  C->>C: require_login(), verify_csrf()
+  C->>D: create_booking(user, input)
+  D->>D: Validate purpose, time window, participant IDs
+  D->>DB: BEGIN
+  D->>DB: SELECT room ... FOR UPDATE
+  D->>DB: SELECT user ... FOR UPDATE
+  D->>DB: No-shows in last 30 days? Minutes booked that day?
+  D->>DB: Overlapping room or personal bookings?
+  alt A rule is violated
+    D->>DB: ROLLBACK
+    D-->>C: throw BookingError("reason")
+    C-->>B: 302 back to form, error message, input kept
+  else All rules pass
+    D->>DB: INSERT booking (status = reserved)
+    D->>DB: COMMIT
+    C-->>B: 302 to My Bookings with confirmation
+  end
+  B-->>S: Result shown (with check-in reminder)
 ```
 
-If your MySQL user isn't `root` with no password, set `DB_USER` and `DB_PASS` first, for example `DB_PASS=secret vendor/bin/phpunit`.
+Picture: [`uml/sequence-book-a-room.png`](uml/sequence-book-a-room.png) · Source: [`uml/sequence-book-a-room.mmd`](uml/sequence-book-a-room.mmd)
 
-GitHub Actions (`.github/workflows/ci.yml`) runs the linter, the schema import and the full suite on PHP 8.1 and 8.3 for every push and pull request.
+## State machine: booking lifecycle
 
-## Project structure
+The five states of a booking and what moves it between them.
 
-```
-deu-room-booking/
-├── index.php            Dashboard
-├── book.php             Search & book
-├── bookings.php         My bookings
-├── notices.php          Notice & rules
-├── settings.php         Account settings
-├── booking_action.php   POST handler for create / cancel / check-in / check-out / extend / reschedule
-├── admin.php            Admin panel (overview, bookings, rooms, notices, students, activity)
-├── admin_action.php     POST handler for every admin change, all logged
-├── login.php, logout.php
-├── config/              Settings and booking rules
-├── includes/
-│   ├── bootstrap.php    Session, security headers, autoload, state sync
-│   ├── booking.php      All booking rules, queries and state transitions
-│   ├── admin.php        Admin queries and commands
-│   ├── auth.php         Login, logout, throttling, admin guard
-│   ├── helpers.php      Escaping, CSRF, flash messages, time helpers
-│   └── ui.php           Icons, floor plan, building, timeline, room thumbnails (SVG)
-├── views/               Layout and shared form
-├── assets/              CSS, JS, images
-├── database/            schema.sql, seed_demo.php, migrations/
-├── tests/               PHPUnit unit + integration tests
-└── .github/workflows/   CI pipeline
+```mermaid
+stateDiagram-v2
+  direction LR
+  [*] --> reserved: student books
+  reserved --> checked_in: check in (10 min before to 15 min after start)
+  reserved --> cancelled: student cancels before start / staff cancels
+  reserved --> no_show: no check-in 15 min after start
+  checked_in --> completed: end time reached / early check-out
+  checked_in --> cancelled: staff cancels
+  completed --> [*]
+  cancelled --> [*]
+  no_show --> [*]
 ```
 
-## Security
+Picture: [`uml/booking-state-machine.png`](uml/booking-state-machine.png) · Source: [`uml/booking-state-machine.mmd`](uml/booking-state-machine.mmd)
 
-- PDO prepared statements everywhere, with native (non-emulated) prepares
-- `password_hash` / `password_verify` with automatic rehash
-- CSRF token on every POST form; logout is POST-only
-- Output escaped with `htmlspecialchars`
-- Session ID regenerated on login and password change; HttpOnly, SameSite=Lax cookies
-- Login throttling (5 failures → 60 s lock)
-- Booking writes run in transactions with `SELECT … FOR UPDATE` on the room and the student, so two people can't grab the same slot at the same time
-- `.htaccess` blocks web access to `config/`, `includes/`, `views/` and `database/`
+## Class diagram
 
-## Third-party components and licences
+Core classes, their attributes and relationships.
 
-| Component | Used for | Licence |
-|---|---|---|
-| PHP 8.1+ | Runtime | PHP License 3.01 |
-| MySQL 8 / MariaDB 10.4+ | Database server (not redistributed) | GPL-2.0 |
-| Pretendard (via jsDelivr CDN) | Interface font | SIL Open Font License 1.1 |
-| PHPUnit (dev only) | Automated tests | BSD-3-Clause |
-| Icon shapes in `includes/ui.php` | Inline SVG icons, hand-written in the style of [Lucide](https://lucide.dev) | Lucide is ISC-licensed; no Lucide files are bundled |
+```mermaid
+classDiagram
+  direction LR
+  class User {
+    +int id
+    +string studentId
+    +string name
+    +string email
+    +Role role
+    +int defaultFloor
+    +bool darkMode
+    +DateTime noshowResetAt
+    +isAdmin() bool
+  }
+  class Room {
+    +int id
+    +string code
+    +int floor
+    +string wing
+    +int capacity
+    +int mapSlot
+    +bool hasProjector
+    +bool hasMonitor
+    +bool isActive
+  }
+  class Booking {
+    +int id
+    +Date bookingDate
+    +Time startTime
+    +Time endTime
+    +string purpose
+    +int headcount
+    +BookingStatus status
+  }
+  class BookingStatus {
+    <<enumeration>>
+    reserved
+    checked_in
+    completed
+    cancelled
+    no_show
+  }
+  class Notice {
+    +int id
+    +Category category
+    +string title
+    +string body
+    +bool isPinned
+  }
+  class AdminLogEntry {
+    +int id
+    +string action
+    +string detail
+    +DateTime createdAt
+  }
+  class BookingService {
+    <<module booking.php>>
+    +createBooking()
+    +cancelBooking()
+    +checkIn()
+    +checkOut()
+    +extend()
+    +reschedule()
+    +syncStates()
+    +roomsLiveStatus()
+  }
+  class AdminService {
+    <<module admin.php>>
+    +cancelAsStaff()
+    +overview()
+    +validateRoom()
+    +log()
+  }
+  class Clock {
+    +now()$ DateTime
+    +freeze(at)$
+  }
+  User "1" --> "0..*" Booking : makes
+  Room "1" --> "0..*" Booking : is booked in
+  Booking --> BookingStatus
+  User "1" --> "0..*" AdminLogEntry : records
+  BookingService ..> Booking : creates and updates
+  BookingService ..> Clock : reads time
+  AdminService ..> BookingService : reuses rules
+  AdminService ..> AdminLogEntry : writes
+```
 
-## Not included yet
+Picture: [`uml/class-diagram.png`](uml/class-diagram.png) · Source: [`uml/class-diagram.mmd`](uml/class-diagram.mmd)
 
-- **Sending** email, push or SMS. The preferences are saved, but nothing delivers messages.
-- Student portal single sign-on. Accounts live in the `users` table.
-- `assets/img/emblem.svg` is a placeholder mark. Replace it with the official university emblem if you're allowed to use it.
+## Entity-relationship diagram
+
+The MySQL tables and how they relate.
+
+```mermaid
+erDiagram
+  USERS ||--o{ BOOKINGS : makes
+  ROOMS ||--o{ BOOKINGS : "is booked in"
+  USERS ||--o{ ADMIN_LOG : records
+  USERS {
+    int id PK
+    varchar student_id UK
+    varchar email UK
+    enum role
+    datetime noshow_reset_at
+  }
+  ROOMS {
+    smallint id PK
+    varchar code UK
+    tinyint floor
+    tinyint capacity
+    tinyint map_slot
+    tinyint is_active
+  }
+  BOOKINGS {
+    int id PK
+    smallint room_id FK
+    int user_id FK
+    date booking_date
+    time start_time
+    time end_time
+    enum status
+    int cancelled_by
+  }
+  NOTICES {
+    int id PK
+    enum category
+    varchar title
+    tinyint is_pinned
+  }
+  ADMIN_LOG {
+    int id PK
+    int admin_id FK
+    varchar action
+    varchar detail
+  }
+```
+
+Picture: [`uml/er-diagram.png`](uml/er-diagram.png) · Source: [`uml/er-diagram.mmd`](uml/er-diagram.mmd)
+
+## Layered architecture (development view)
+
+How the code is split into layers.
+
+```mermaid
+flowchart TB
+  browser(["Browser"])
+  subgraph C ["Page controllers"]
+    direction LR
+    c1["index, book, bookings,<br/>notices, settings, admin"]
+    c2["booking_action, admin_action,<br/>login, logout"]
+  end
+  subgraph P ["Presentation"]
+    direction LR
+    p1["views/*.php"]
+    p2["includes/ui.php"]
+  end
+  subgraph D ["Domain"]
+    direction LR
+    d1["booking.php<br/>rules + state machine"]
+    d2["admin.php<br/>staff commands"]
+    d3["auth.php<br/>sessions + roles"]
+  end
+  subgraph I ["Infrastructure"]
+    direction LR
+    i1["db.php (PDO)"]
+    i2["helpers.php<br/>CSRF, Clock"]
+    i3["config.php"]
+  end
+  db[("MySQL")]
+  browser --> C
+  C --> P
+  C --> D
+  D --> I
+  I --> db
+```
+
+Picture: [`uml/layered-architecture.png`](uml/layered-architecture.png) · Source: [`uml/layered-architecture.mmd`](uml/layered-architecture.mmd)
+
+## Deployment diagram (physical view)
+
+Where each part runs.
+
+```mermaid
+flowchart LR
+  subgraph clients ["Client devices"]
+    pc["Laptop / lab PC<br/>Chrome, Safari, Edge"]
+    phone["Phone browser"]
+  end
+  subgraph server ["Department web server"]
+    apache["Apache 2.4 + PHP 8.x"]
+    mysql[("MySQL 8<br/>deu_room_booking")]
+    apache -- "PDO over localhost:3306" --> mysql
+  end
+  pc -- HTTPS --> apache
+  phone -- HTTPS --> apache
+  pc -. "font CSS" .-> cdn["jsDelivr CDN"]
+  gh["GitHub + Actions CI"] -. "tested release" .-> apache
+```
+
+Picture: [`uml/deployment.png`](uml/deployment.png) · Source: [`uml/deployment.mmd`](uml/deployment.mmd)
